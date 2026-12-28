@@ -1,0 +1,104 @@
+**Strategy Design Pattern** ek behavioral design pattern hai jisme aap ek kaam karne ke **multiple algorithms / tareekon** ko alag-alag classes mein wrap kar dete ho, aur runtime par jo chahiye wo swap (change) kar sakte ho.
+
+Simple bhasha mein:
+
+> **Lambi `if-else` ya `switch` chains ke bajay, har tareeke ko ek common interface ke peeche chhupa do, aur context object ko us strategy ka reference de do.**
+
+---
+
+### Kyun Zaroorat Padti Hai? (Pehle LSP Se Link)
+
+Pichli chat mein jo **LSP** aur **payment** ka zikr hua tha, wahan Strategy Pattern sabse achha fit baithta hai. Maan lo checkout service mein alag-alag payment methods hain: UPI, Card, Wallet. Agar sab kuch ek hi class ke `if-else` mein likha hai, toh naya method aate hi purani class todni padegi (Open/Closed Principle bhi tootega).
+
+---
+
+### Core Parts
+
+1. **Strategy Interface** — common method signature (e.g., `pay(int amount)`).
+2. **Concrete Strategies** — alag-alag implementations (`CardStrategy`, `UpiStrategy`).
+3. **Context** — wo class jo strategy ko hold karti hai aur `execute` call karti hai (`CheckoutService`).
+
+---
+
+### Java Example
+
+```java
+interface PaymentStrategy {
+    void pay(double amount);
+}
+
+class CardPayment implements PaymentStrategy {
+    private final String cardLast4;
+
+    CardPayment(String cardLast4) {
+        this.cardLast4 = cardLast4;
+    }
+
+    @Override
+    public void pay(double amount) {
+        System.out.println("Paid " + amount + " via Card ending " + cardLast4);
+    }
+}
+
+class UpiPayment implements PaymentStrategy {
+    private final String upiId;
+
+    UpiPayment(String upiId) {
+        this.upiId = upiId;
+    }
+
+    @Override
+    public void pay(double amount) {
+        System.out.println("Paid " + amount + " via UPI: " + upiId);
+    }
+}
+
+class CheckoutService {
+    private PaymentStrategy strategy;
+
+    public CheckoutService(PaymentStrategy strategy) {
+        this.strategy = strategy;
+    }
+
+    public void setStrategy(PaymentStrategy strategy) {
+        this.strategy = strategy;
+    }
+
+    public void checkout(double amount) {
+        strategy.pay(amount);
+    }
+}
+
+```
+
+Usage:
+
+```java
+CheckoutService checkout = new CheckoutService(new UpiPayment("aj@upi"));
+checkout.checkout(499.0);
+
+// Runtime par strategy switch
+checkout.setStrategy(new CardPayment("0707"));
+checkout.checkout(1299.0);
+
+```
+
+---
+
+### Backend / System Design Mein Kahan Dikhta Hai?
+
+* **Pricing / Discount rules** — festival offer, coupon, membership tier.
+* **Sorting / Eviction policies** — cache mein LRU vs. FIFO vs. LFU.
+* **Auth / Storage / Compression** — local disk vs. S3, GZIP vs. Brotli.
+* **Retry / Backoff** — fixed delay vs. exponential backoff with jitter.
+
+---
+
+### Strategy vs. Simple Lambda / State
+
+* **Java 8+ mein** agar strategy stateless aur single-method hai (jaise `Comparator<T>`), toh alag class ke bajay lambda bhi kaam kar deta hai.
+* **State pattern** se confuse mat karna: dono mein composition aur delegation hota hai, lekin **Strategy** caller/config decide karta hai (algorithms interchangeable hote hain), jabki **State** object ke internal lifecycle transitions ko drive karta hai.
+
+### Kab Avoid Karein?
+
+Agar sirf 2 fixed cases hain aur aage badhne ka koi chance nahi hai, toh extra interfaces/classes over-engineering lagengi.

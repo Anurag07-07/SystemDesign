@@ -34,7 +34,7 @@ Liskov Subsitution Principle
 Object of a Child Class Should be AS-IS substitutable in the Variables of parent Class 
 
 ChessPiece K = new King();
-ChessPiece k = new knight);
+ChessPiece k = new knight();
 ChessPiece p1 = new  Pamn();
 
 Ideally this kind of thing  is pretty Smooth but this is not

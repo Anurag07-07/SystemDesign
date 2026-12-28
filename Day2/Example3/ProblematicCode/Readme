@@ -1,0 +1,209 @@
+Java mein **Liskov Substitution Principle (LSP)** ka matlab wahi hai: agar kahin `Parent` type ka reference/object expected hai, toh wahan `Child` class ka instance daalne par program ka behavior na toote—na unexpected exception aaye, na silent bug.
+
+Java ke compiler ko sirf **type compatibility** dikhti hai (`extends` / `implements`), lekin **behavioral contract** (preconditions, postconditions, invariants, exceptions) developer ko sambhalna padta hai.
+
+---
+
+### 1. Classic Violation: `Rectangle` aur `Square`
+
+Ye Java interviews ka sabse common trap hai.
+
+```java
+class Rectangle {
+    protected int width;
+    protected int height;
+
+    public void setWidth(int width) {
+        this.width = width;
+    }
+
+    public void setHeight(int height) {
+        this.height = height;
+    }
+
+    public int getArea() {
+        return width * height;
+    }
+}
+
+class Square extends Rectangle {
+    @Override
+    public void setWidth(int width) {
+        this.width = width;
+        this.height = width; // side effect: height bhi badal gayi
+    }
+
+    @Override
+    public void setHeight(int height) {
+        this.width = height; // side effect: width bhi badal gayi
+        this.height = height;
+    }
+}
+
+```
+
+Ab ye caller dekho:
+
+```java
+static void resizeAndCheckArea(Rectangle r) {
+    r.setWidth(5);
+    r.setHeight(10);
+    if (r.getArea() != 50) {
+        throw new IllegalStateException("Expected 50, got " + r.getArea());
+    }
+}
+
+```
+
+* `new Rectangle()` pass karoge → `50`, sab sahi.
+* `new Square()` pass karoge → `setHeight(10)` ke baad `width` bhi `10` ho jayegi, `area` `100` aayega → **runtime par fail**.
+
+**Fix:** `Square` ko `Rectangle` se extend mat karo. Dono ke liye ek common read-only contract (`Shape` with `getArea()`) ya composition use karo.
+
+---
+
+### 2. Java-Specific LSP Rules (Jo Code Mein Sach Mein Faste Hain)
+
+#### A. Checked vs. Unchecked Exceptions
+
+Java mein overriding method **naye ya broader checked exceptions** throw nahi kar sakta, lekin **unchecked (`RuntimeException`)** throw karne se compiler nahi rokta.
+
+```java
+interface PaymentProcessor {
+    void pay(double amount);
+}
+
+class CardPayment implements PaymentProcessor {
+    @Override
+    public void pay(double amount) {
+        // charge card
+    }
+}
+
+class FreeTrialPayment implements PaymentProcessor {
+    @Override
+    public void pay(double amount) {
+        throw new UnsupportedOperationException("Free trial cannot charge");
+    }
+}
+
+```
+
+Agar caller `PaymentProcessor` ko trust karke `pay()` call kar raha hai, toh `UnsupportedOperationException` ek **LSP violation** hai. Better hai ki billing flow ko alag interface/strategy mein rakho.
+
+#### B. Preconditions Strengthen Mat Karo
+
+Parent jo input accept karta hai, Child usse zyada strict nahi hona chahiye.
+
+* Agar `Account.withdraw(int amount)` sirf `amount > 0` maangta hai, toh `SavingsAccount.withdraw(int amount)` mein ye mat laga do ki `amount <= 5000` warna exception—jabki caller ko `Account` ka contract pata hai.
+
+#### C. Postconditions & Invariants Weak Mat Karo
+
+* Agar `Cache.get(key)` ka contract hai ki hit hone par non-null value milegi (ya `Optional`), toh subclass random `null` ya stale corrupt state na return kare.
+* Java collections mein bhi ye idea dikhta hai: `Collections.unmodifiableList(...)` ek `List` hai, par `add()` call karne par `UnsupportedOperationException` deta hai—isliye APIs mein read-only aur mutable contracts ko alag rakhna clean design maana jata hai.
+
+#### D. Covariant Return Types (Ye LSP-Friendly Feature Hai)
+
+Java mein overriding method **narrower (more specific) return type** return kar sakta hai:
+
+```java
+class Document {}
+class PdfDocument extends Document {}
+
+class Exporter {
+    public Document export() {
+        return new Document();
+    }
+}
+
+class PdfExporter extends Exporter {
+    @Override
+    public PdfDocument export() {
+        return new PdfDocument();
+    }
+}
+
+```
+
+Ye safe hai kyunki jo `Exporter` expect karta hai, usse `PdfDocument` (`Document` hi hai) mil raha hai.
+
+---
+
+### 3. Clean Java Refactor (Repository Example)
+
+```java
+interface ReadRepository<T, ID> {
+    T findById(ID id);
+}
+
+interface WriteRepository<T, ID> {
+    T save(T entity);
+    void deleteById(ID id);
+}
+
+class ReadOnlyUserRepository implements ReadRepository<String, Long> {
+    @Override
+    public String findById(Long id) {
+        return "User-" + id;
+    }
+}
+
+class JpaUserRepository implements ReadRepository<String, Long>, WriteRepository<String, Long> {
+    @Override
+    public String findById(Long id) {
+        return "User-" + id;
+    }
+
+    @Override
+    public String save(String entity) {
+        return entity;
+    }
+
+    @Override
+    public void deleteById(Long id) {
+        // delete
+    }
+}
+
+```
+
+Yahan jo service sirf read karti hai wo `ReadRepository` legi, aur jo write karti hai wo `WriteRepository`—kisi ko bhi fake/throwing override nahi likhna padega.
+
+---
+
+### Interview Summary
+
+* **Compiler check:** `instanceof` / generics / method signatures.
+* **LSP check:** Kya main **har existing test** jo `Parent` par pass hota hai, wo `Child` par bina code change kiye pass kar sakta hoon? Agar nahi, toh LSP break ho raha hai.
+
+
+
+
+We only do upi in Rupay credit card 
+so someone say remove upi payment from Credit Card and Make specific for Rupay Credit Card 
+now suppose in future gov tell that ever credit card must support Upi 
+
+Diners black don support refund 
+means diners throw exception for refund 
+
+Now International payment not expected in Rupay Card but everywhere else 
+
+Now Suppose for Int Payment mastercard expect pin and Others Not and as Rupay Can't do so we throw Exception
+
+So This Desgin in not Extendable
+
+When your behaviour have lots of cross combination this is a problematic scenerio and this violates our fourth
+principle Interface Segregation Principle 
+
+It State that code should not be forced to use methods it doesn't need 
+
+the moment we say any deviation we create seprate interfaces for that 
+So we create UpiCompatable Interface RefundCompatable Interface
+
+
+In Current implementation there is problem 
+Now in future amex remove tap and pay feature 
+Another is 
+Suppose Mastercard and Visa has same Refund Logic and Rupay has different so we write smae code twice (Code Duplicacy) 
+
+So we can make a common interface refund and then extend it by other child class for different strategies
